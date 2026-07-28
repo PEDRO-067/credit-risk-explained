@@ -1,0 +1,4 @@
+xai_credit_score/
+__pycache__/
+.ipynb_checkpoints/
+.env
