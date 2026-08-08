@@ -71,3 +71,4 @@ def plot_confusion_matrix(y_test, y_pred, title_name="Confusion Matrix"):
     plt.title(title_name)
 
     plt.show()
+    

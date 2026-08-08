@@ -1,8 +1,7 @@
 from sklearn.model_selection import train_test_split
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.model_selection import RandomizedSearchCV, StratifiedKFold
-
+import numpy as np
 
 def split_data(df, target='DEFAULT'):
     y = df[target]
@@ -34,27 +33,6 @@ def plot_boxplots(
 ):
     """
     Plot grouped boxplots for multiple variables.
-
-    Parameters
-    ----------
-    data : pd.DataFrame
-        Input dataframe.
-
-    columns : list
-        List of numerical columns to plot.
-
-    hue : str, optional
-        Categorical column used to split the boxplots
-        (e.g. 'DEFAULT').
-
-    title : str
-        Figure title.
-
-    xlabel : str
-        X-axis label.
-
-    ylabel : str
-        Y-axis label.
     """
 
     sns.set_theme(style="whitegrid")

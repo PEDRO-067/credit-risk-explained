@@ -1,4 +1,28 @@
+# Virtual environment
 xai_credit_score/
-__pycache__/
-.ipynb_checkpoints/
+
+# Environment variables / secrets
 .env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Generated databases
+*.db
+*.sqlite3
+
+# Trained models
+*.pkl
+
+# Logs
+*.log
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# IDE settings
+.vscode/
+.idea/
