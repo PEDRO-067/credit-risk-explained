@@ -54,17 +54,15 @@ class SHAP:
 
 
 
-def plot_xai_importance(df, title="Feature Importance", top_n=15, x_col="Importance", y_col="Feature"):
+def plot_xai_importance(df, title="Feature Importance", x_col="Importance", y_col="Feature"):
     """
     Plot the feature importance scores provided by the XAI methods (SHAP, LOCO, PFI) in a bar plot.
     """
 
-    top_features = df.head(top_n)
-
     plt.figure(figsize=(10, 6))
 
     sns.barplot(
-        data=top_features,
+        data=df,
         x=x_col,
         y=y_col,
         hue=y_col,
@@ -72,7 +70,7 @@ def plot_xai_importance(df, title="Feature Importance", top_n=15, x_col="Importa
         legend=False,
     )
 
-    plt.title(f"{title} (Top {top_n})", fontsize=14, fontweight="bold")
+    plt.title(f"{title} (RANKING)", fontsize=14, fontweight="bold")
     plt.xlabel("Importance Score", fontsize=12)
     plt.ylabel("Features", fontsize=12)
 

@@ -1,12 +1,14 @@
 import sqlite3
-import pandas as pd
 import numpy as np
 import shap
 import joblib
-import config
+if __package__:
+    from . import config
+else:
+    import config
 
 
-def setup_database(db_name="credit_risk.db"):
+def setup_database(db_name=config.DATABASE_PATH):
 
     conn = sqlite3.connect(db_name)
     cursor = conn.cursor()
@@ -87,10 +89,8 @@ def extract_top_shap_features(
     # Extract opposing factor if relevant
     counter_reason = {"feature": None, "shap_value": None}
 
-    if len(main_reasons) > 0 and len(ordered_opposite) > 0:
-
-        biggest_main = abs(main_reasons[0]["shap_value"])
-
+    if len(ordered_opposite) > 0:
+        biggest_main = abs(client_shap[ordered_same[0]]) if len(ordered_same) else 0.0
         best_opposite_idx = ordered_opposite[0]
         opposite_value = abs(client_shap[best_opposite_idx])
 
@@ -122,8 +122,8 @@ def run_batch_processing(df_clients, model, db_conn):
     client_ids = df_clients['ID'].values
     X = df_clients.drop(columns=['ID', 'DEFAULT'], errors='ignore')
 
-    # Get default probabilities and predictions for all clients
-    risk_probs = model.predict_proba(X)[:, 1]
+    # Use the positive-class output as an uncalibrated risk score.
+    risk_scores = model.predict_proba(X)[:, 1]
     predictions = model.predict(X)
 
     print("Computing SHAP values...")
@@ -150,7 +150,7 @@ def run_batch_processing(df_clients, model, db_conn):
     for i in range(len(client_ids)):
 
         c_id = int(client_ids[i])
-        risk_probability = float(risk_probs[i])
+        risk_score = float(risk_scores[i])
         prediction = int(predictions[i])
 
         # Extract client-specific SHAP explanations
@@ -181,7 +181,7 @@ def run_batch_processing(df_clients, model, db_conn):
         (
             c_id,
             prediction,
-            risk_probability,
+            risk_score,
 
             main_reasons[0]['feature'],
             main_reasons[0]['shap_value'],
@@ -210,7 +210,7 @@ if __name__ == "__main__":
     df_batch = joblib.load(config.PROCESSED_DATA_DIR / "X_test_forGemini.pkl")
 
     # Setup database and process batch
-    conn = setup_database("credit_risk.db")
+    conn = setup_database()
     try:
         run_batch_processing(df_batch, model, conn)
     finally:

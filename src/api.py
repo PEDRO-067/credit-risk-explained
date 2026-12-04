@@ -1,8 +1,15 @@
 import sqlite3
 import os
+from contextlib import closing
+from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from google import genai
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+if __package__:
+    from . import config
+else:
+    import config
 
 # Load the Gemini API key from the environment 
 GOOGLE_API_KEY = os.environ["GEMINI_API_KEY"] 
@@ -17,33 +24,30 @@ app = FastAPI( title="Credit Risk Analysis API",
 class RiskAnalysisResponse(BaseModel):
     client_id: int
     prediction: int
-    risk_probability: float
+    risk_score: float = Field(ge=0, le=1, description="Uncalibrated model score. Higher values indicate higher predicted risk.")
     top_reasons: list[dict]
     counter_reason: dict
     ai_explanation: str
 
 
-def get_client_data_from_db(client_id: int, db_name: str = "credit_risk.db"):
+def get_client_data_from_db(client_id: int, db_name: str | Path = config.DATABASE_PATH):
     """Search for client's prediction and SHAP values from the database"""
 
     try:
-        conn = sqlite3.connect(db_name)
-        # Return query results as dictionary-like rows
-        conn.row_factory = sqlite3.Row 
-        cursor = conn.cursor()
-        
-        cursor.execute("SELECT * FROM risk_predictions WHERE client_id = ?", (client_id,))
-        row = cursor.fetchone()
-        conn.close()
-        
-        if row:
-            return dict(row)
-        return None
-    except Exception as e:
-        print(f"Error accessing database: {e}")
-        return None
+        uri = Path(db_name).resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                "SELECT * FROM risk_predictions WHERE client_id = ?", (client_id,)
+            ).fetchone()
+        return dict(row) if row is not None else None
+    except sqlite3.Error as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Prediction database unavailable. Verify that batch scoring has run and the database is accessible.",
+        ) from exc
 
-def generate_gemini_explanation(risk_probability: float, prediction: int, top_features: list, counter_reason: dict):
+def generate_gemini_explanation(prediction: int, top_features: list, counter_reason: dict):
     """Generate a natural-language explanation using the Gemini API."""
 
     # Provide business definitions for all model features that may appear in the explanation 
@@ -86,7 +90,10 @@ def generate_gemini_explanation(risk_probability: float, prediction: int, top_fe
         counter_reason_text = "- No opposing factor was identified."
 
     # Convert the binary prediction into a human-readable classification
-    classification_label = "Default risk" if prediction == 1 else "No default risk"
+    classification_label = (
+        "The model predicts default next month."
+        if prediction == 1 else "The model predicts no default next month."
+    )
 
     # Build the prompt with strict constraints to keep the explanation grounded
     prompt = f"""
@@ -110,7 +117,7 @@ def generate_gemini_explanation(risk_probability: float, prediction: int, top_fe
     {variable_dictionary}
  
     CLIENT DATA:
-    Model classification: {classification_label} (probability of default: {risk_probability * 100:.1f}%)
+    Model classification: {classification_label}
  
     Factors identified by the model for this classification:
     {factors_text}
@@ -120,7 +127,7 @@ def generate_gemini_explanation(risk_probability: float, prediction: int, top_fe
     """
     
     try:
-        # Generate a deterministic explanation to improve consistency across requests
+        # Use low temperature to reduce variation across requests.
         response = client.models.generate_content(
             model="gemini-3.5-flash",
             contents=prompt,
@@ -151,7 +158,8 @@ def analyze_client_risk(client_id: int):
 
     prediction = client_data['prediction']
     
-    risk_probability = client_data['risk_probability']
+    # Existing SQLite databases store the uncalibrated score under this column name.
+    risk_score = client_data['risk_probability']
     
     # Structuring the main factors stored by the batch processor
     top_reasons = [
@@ -164,13 +172,13 @@ def analyze_client_risk(client_id: int):
     counter_reason = {'feature': client_data['counter_reason_1'], "shap_value": client_data['counter_value_1']}
     
     # Translate the model output into a natural-language explanation
-    ai_explanation = generate_gemini_explanation(risk_probability, prediction, top_reasons, counter_reason)
+    ai_explanation = generate_gemini_explanation(prediction, top_reasons, counter_reason)
     
     # Return the structured prediction, explanatory factors, and generated analysis
     return {
         "client_id": client_id,
         "prediction": prediction,
-        "risk_probability": risk_probability,
+        "risk_score": risk_score,
         "top_reasons": top_reasons,
         "counter_reason": counter_reason,
         "ai_explanation": ai_explanation
