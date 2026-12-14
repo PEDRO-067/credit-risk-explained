@@ -135,7 +135,7 @@ def plot_boxplots(
     plt.show()
 
 
-def plot_default_rate(df, column):
+def plot_default_rate(df, column, figsize=(7, 4)):
     default_rate = (
         df.groupby(column)["DEFAULT"]
         .mean()
@@ -143,7 +143,7 @@ def plot_default_rate(df, column):
         .reset_index()
     )
 
-    plt.figure(figsize=(7, 4))
+    plt.figure(figsize=figsize)
 
     ax = sns.barplot(
         data=default_rate,
@@ -164,26 +164,6 @@ def plot_default_rate(df, column):
     plt.ylabel("Default Rate (%)")
 
     plt.ylim(0, default_rate["DEFAULT"].max() * 1.15)
-
-    plt.tight_layout()
-    plt.show()
-
-
-def plot_histogram_by_default(df, column, bins=20):
-    plt.figure(figsize=(7, 4))
-
-    sns.histplot(
-        data=df,
-        x=column,
-        hue="DEFAULT",
-        bins=bins,
-        element="step",
-        stat="count"
-    )
-
-    plt.title(f"{column} Distribution by Default Status", fontsize=13)
-    plt.xlabel(column)
-    plt.ylabel("Frequency")
 
     plt.tight_layout()
     plt.show()

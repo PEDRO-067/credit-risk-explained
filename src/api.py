@@ -127,14 +127,12 @@ def generate_gemini_explanation(prediction: int, top_features: list, counter_rea
     """
     
     try:
-        # Use low temperature to reduce variation across requests.
         response = client.models.generate_content(
-            model="gemini-3.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=prompt,
-            config=genai.types.GenerateContentConfig(
-                temperature=0.0
-            )
+            config=genai.types.GenerateContentConfig()
         )
+
         return response.text.strip()
     except Exception as e:
         print(f"Error calling Gemini API: {e}")
@@ -145,7 +143,7 @@ def generate_gemini_explanation(prediction: int, top_features: list, counter_rea
         )
 
 # Expose the risk analysis endpoint for individual clients
-@app.get("/api/clientes/{client_id}/analise-risco", response_model=RiskAnalysisResponse)
+@app.get("/api/clients/{client_id}/risk-analysis", response_model=RiskAnalysisResponse)
 def analyze_client_risk(client_id: int):
     """ Retrieve the client's precomputed model results and generate an AI explanation. """ 
 

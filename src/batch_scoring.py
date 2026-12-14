@@ -35,9 +35,8 @@ def setup_database(db_name=config.DATABASE_PATH):
 
 
 def extract_top_shap_features(
-    shap_values,
+    client_shap,
     feature_names,
-    row_idx,
     prediction,
     counter_threshold=0.30
 ):
@@ -45,8 +44,6 @@ def extract_top_shap_features(
     Extracts the main SHAP contributors supporting the prediction
     and the most relevant opposing factor, if applicable.
     """
-
-    client_shap = shap_values[row_idx]
 
     if prediction == 1:
         # Select features increasing the predicted risk
@@ -115,10 +112,11 @@ def run_batch_processing(df_clients, model, db_conn):
 
     if 'ID' not in df_clients.columns:
         raise ValueError(
-            "df_clients precisa conter uma coluna 'ID' com o identificador "
-            "real do cliente antes do processamento em batch."
+            "df_clients must include an 'ID' column with the actual "
+            "customer ID prior to batch processing."
         )
- 
+
+    # ID is not used for the predictions
     client_ids = df_clients['ID'].values
     X = df_clients.drop(columns=['ID', 'DEFAULT'], errors='ignore')
 
@@ -139,8 +137,8 @@ def run_batch_processing(df_clients, model, db_conn):
         shap_values = shap_values[:, :, 1]
  
     assert shap_values.ndim == 2, (
-        f"Formato inesperado de shap_values: {shap_values.shape}. "
-        "Esperado (n_amostras, n_features)."
+        f"Unexpected shap_values shape: {shap_values.shape}. "
+        "Expected (n_samples, n_features)."
     )
 
     print("Saving predictions to database...")
@@ -155,9 +153,8 @@ def run_batch_processing(df_clients, model, db_conn):
 
         # Extract client-specific SHAP explanations
         main_reasons, counter_reason = extract_top_shap_features(
-            shap_values,
+            shap_values[i],
             X.columns,
-            i,
             prediction
         )
 

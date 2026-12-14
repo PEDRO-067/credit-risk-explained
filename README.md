@@ -1,4 +1,4 @@
-# Explainable Credit Scoring
+# Credit Risk, Explained
 
 This project predicts whether a credit card client will default on the next month's payment and explains which parts of their credit history influenced the prediction.
 
@@ -20,14 +20,14 @@ The [analysis notebook](notebooks/01_eda.ipynb) follows the project from explora
 I used a stratified 80/20 train-test split and selected the XGBoost hyperparameters using five-fold cross-validation on the training set, optimizing for F1 on the default class. Of the 6,000 clients in the held-out test set, 1,327 defaulted.
 
 | Metric for the default class | Test result |
-| --- | ---: |
-| Precision | 47.7% |
-| Recall | 62.0% |
-| F1 score | 0.539 |
+| ---------------------------- | ----------: |
+| Precision                    |       47.7% |
+| Recall                       |       62.0% |
+| F1 score                     |       0.539 |
 
 The model identified 823 of the 1,327 defaults and flagged 902 clients who made their payment. If each flag led to a manual review, about 48 out of every 100 reviews would correspond to a client who defaulted.
 
-The most recent repayment status (`PAY_1`) had the largest average influence on the model across the training set. For client 2, the previous month's status (`PAY_2`) carried more weight. The delay recorded for that month pushed the score up, while the more recent on-time payment pushed it down.
+The most recent repayment status (`PAY_1`) had the largest average influence on the model across the training set. Waterfall Plot (SHAP) for one cliente showed that the previous month's status (`PAY_2`) carried more weight. The delay recorded for that month pushed the score up, while the more recent on-time payment pushed it down.
 
 ## Tech Stack
 
@@ -81,6 +81,8 @@ python -m pip install -r requirements.txt
 
 ### 2. Run the training notebook
 
+Make sure the dataset [UCI dataset and license](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients) is included in `data/raw/` before running the training notebook:
+
 ```bash
 python -m notebook notebooks/01_eda.ipynb
 ```
@@ -98,11 +100,7 @@ In a terminal with the same environment activated, run:
 python -m src.batch_scoring
 ```
 
-This creates `credit_risk.db` in the project root. To check the batch before setting up Gemini, run the following from the same folder. With the supplied dataset and split, the expected count is **6,000**.
-
-```bash
-python -c "import sqlite3; db = sqlite3.connect('file:credit_risk.db?mode=ro', uri=True); print(db.execute('SELECT COUNT(*) FROM risk_predictions').fetchone()[0])"
-```
+This creates `credit_risk.db` in the project root.
 
 ### 4. Start the API with Gemini
 
@@ -126,13 +124,9 @@ export GEMINI_API_KEY="your-gemini-api-key"
 python -m uvicorn src.api:app --reload
 ```
 
-### 5. Choose a client to analyze
+### 5. Choose and analyze a client
 
-Each request looks up one client from the scored batch. The URL follows the pattern `/api/clientes/{client_id}/analise-risco`. Replace `{client_id}` with the client's ID from the original dataset. For example, changing `/clientes/12/` to `/clientes/2/` requests the stored prediction for client 2 and asks Gemini to explain that client's factors.
-
-With the server running, try both requests in your browser and compare the `client_id`, `prediction` and `top_reasons` fields. [Client 12](http://127.0.0.1:8000/api/clientes/12/analise-risco) · [Client 2](http://127.0.0.1:8000/api/clientes/2/analise-risco)
-
-If you prefer to type the ID into a form, open the interactive docs, expand `GET /api/clientes/{client_id}/analise-risco` and click **Try it out**. Enter a number in the **client_id** field and click **Execute**. You can change that field and click **Execute** again. [Interactive API docs](http://127.0.0.1:8000/docs)
+With the API running, open [the risk analysis for client 12](http://127.0.0.1:8000/api/clients/12/risk-analysis). To query another client from the scored batch, replace `12` with their ID.
 
 During development, I also tested this endpoint in VS Code with Thunder Client by sending a GET request to the same URL.
 
@@ -144,7 +138,7 @@ python -c "import sqlite3; db = sqlite3.connect('file:credit_risk.db?mode=ro', u
 
 ## Example Usage
 
-With the server running, you can also query client 12 directly in a browser. The response below comes from a local run of the API. The scores are rounded to four decimals, and the explanation is quoted as Gemini returned it. [Request for client 12](http://127.0.0.1:8000/api/clientes/12/analise-risco)
+The response below comes from a local run of the API. The scores are rounded to four decimals, and the explanation is quoted as Gemini returned it. [Request for client 12](http://127.0.0.1:8000/api/clients/12/risk-analysis)
 
 ```json
 {
@@ -165,14 +159,13 @@ A prediction of `1` means the model expects default next month. A prediction of 
 
 ### Troubleshooting
 
-| What you see | What to check |
-| --- | --- |
-| A missing `.pkl` file during batch scoring | Run the notebook through the training and export cells. Confirm both files are present in `data/processed/`. |
-| `KeyError: 'GEMINI_API_KEY'` at startup | Set the variable in the terminal that launches Uvicorn, then start the server again. |
-| `404` when opening the base address | The API has no home page. Open `/docs` to choose a client or go directly to `/api/clientes/12/analise-risco`. |
-| `404` for a client | The ID is absent from the scored batch. Try client 12 after running the batch. |
-| `503` from the endpoint | Check that batch scoring finished and the API can read `credit_risk.db` in the project root. |
-| `502` while generating an explanation | Check the server terminal for the Gemini error. Verify credentials, model access or quota according to the reported error. |
+| What you see                               | What to check                                                                                                              |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| A missing `.pkl` file during batch scoring | Run the notebook through the training and export cells. Confirm both files are present in `data/processed/`.               |
+| `KeyError: 'GEMINI_API_KEY'` at startup    | Set the variable in the terminal that launches Uvicorn, then start the server again.                                       |
+| `404` for a client                         | The ID is absent from the scored batch. Try client 12 after running the batch.                                             |
+| `503` from the endpoint                    | Check that batch scoring finished and the API can read `credit_risk.db` in the project root.                               |
+| `502` while generating an explanation      | Check the server terminal for the Gemini error. Verify credentials, model access or quota according to the reported error. |
 
 ## Known Limitations & Roadmap
 
@@ -187,4 +180,3 @@ A prediction of `1` means the model expects default next month. A prediction of 
 - **Explaining one prediction and then looking across clients.** Working with SHAP (SHapley Additive exPlanations) helped me understand how an idea from cooperative game theory can be used to assign each feature a contribution to a prediction. For client 12, two months of repayment history pushed the score in opposite directions. To see which features mattered most across the training set, I averaged the absolute SHAP values. Taking the absolute value keeps upward and downward contributions from cancelling each other out.
 - **Integrating Gemini into a Python application.** I learned how to take the factors stored in SQLite, structure a Gemini API call and return the generated explanation through FastAPI. One decision was what Gemini actually needed to see. I passed the prediction, the ranked factors and a dictionary that explains what names like `PAY_1` mean to an account manager.
 - **Writing a prompt for a specific reader.** Asking for a short paragraph was only part of the task. I also had to tell Gemini how to describe a factor that pointed the other way and how to handle missing factors. I wanted it to explain what influenced the model's assessment without inventing a story about why a client missed a payment.
-- **Choosing the temperature for the task.** An account manager looking up the same prediction twice should get a consistent explanation. I chose `temperature=0.0` to reduce variation in the wording. I can check the resulting paragraph against the structured factors returned alongside it.

@@ -56,7 +56,7 @@ class SHAP:
 
 def plot_xai_importance(df, title="Feature Importance", x_col="Importance", y_col="Feature"):
     """
-    Plot the feature importance scores provided by the XAI methods (SHAP, LOCO, PFI) in a bar plot.
+    Plot the feature importance scores provided by SHAP in a bar plot
     """
 
     plt.figure(figsize=(10, 6))
