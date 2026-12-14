@@ -126,7 +126,7 @@ def run_batch_processing(df_clients, model, db_conn):
 
     print("Computing SHAP values...")
 
-    # Pass explainer as parameter to avoid reinitialization
+    # Create one SHAP explainer for the whole batch.
     explainer = shap.TreeExplainer(model)
 
     # Compute SHAP values for each client
